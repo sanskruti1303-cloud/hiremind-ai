@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Resume analysis · HireMind AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">RESUME SCREENING</div><h1 class="h2 mt-1">Resume analysis</h1><p class="text-secondary mb-0">Review profile alignment for a specific opening before you apply.</p></div></div>
+<section class="card p-3 p-md-4 mb-4">
+  <form method="get" action="{{ url_for('main.resume_analysis') }}" class="row align-items-end g-3">
+    <div class="col-md-9"><label class="form-label" for="analysis-job">Evaluate against a job description</label><select class="form-select" name="job_id" id="analysis-job" required><option value="">Select a target role</option>{% for item in jobs %}<option value="{{ item.id }}" {% if job and item.id == job.id %}selected{% endif %}>{{ item.title }} · {{ item.company }}</option>{% endfor %}</select></div>
+    <div class="col-md-3 d-grid"><button class="btn btn-primary">Analyze resume</button></div>
+  </form>
+</section>
+{% if not profile or not profile.resume_path %}
+<section class="upload-prompt"><span class="feature-icon">PDF</span><div><h2 class="h5 mt-3">Add a resume for a fuller analysis</h2><p class="small text-secondary">You can still use profile skills, but resume text improves keyword coverage. PDF and DOCX are accepted.</p><a class="btn btn-outline-primary btn-sm" href="{{ url_for('main.dashboard') }}#profile">Go to profile upload</a></div></section>
+{% endif %}
+{% if result and job %}
+<div class="analysis-titlebar"><div><span class="eyebrow">ROLE-SPECIFIC REPORT</span><h2 class="h4 mt-1">{{ job.title }} <span class="text-secondary fw-normal">at {{ job.company }}</span></h2></div><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.job_detail', job_id=job.id) }}">View job</a></div>
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="analysis-metric"><span class="analysis-icon">%</span><div><small>Compatibility</small><strong>{{ result.score }}<em>/100</em></strong></div></div></div>
+  <div class="col-md-4"><div class="analysis-metric"><span class="analysis-icon icon-green">+</span><div><small>Matched keywords</small><strong>{{ result.matched_skills|length }}</strong></div></div></div>
+  <div class="col-md-4"><div class="analysis-metric"><span class="analysis-icon icon-amber">!</span><div><small>Potential gaps</small><strong>{{ result.missing_skills|length }}</strong></div></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-6"><section class="card p-4 h-100"><div class="eyebrow">STRENGTHS</div><h3 class="h5 mt-1">What already aligns</h3>
+    <ul class="analysis-list">{% for skill in result.matched_skills %}<li><span class="list-check">✓</span><span><strong>{{ skill }}</strong><small>Found in both your profile or resume and the job’s required skills.</small></span></li>{% else %}<li><span class="text-secondary">Add skills and resume details to reveal role alignment.</span></li>{% endfor %}</ul>
+  </section></div>
+  <div class="col-lg-6"><section class="card p-4 h-100"><div class="eyebrow">OPPORTUNITIES TO IMPROVE</div><h3 class="h5 mt-1">Possible gaps</h3>
+    <ul class="analysis-list">{% for skill in result.missing_skills %}<li><span class="list-gap">!</span><span><strong>{{ skill }}</strong><small>This keyword is listed in the job requirements but was not detected in your current profile text.</small></span></li>{% else %}<li><span class="text-secondary">No required-skill keyword gaps were detected.</span></li>{% endfor %}</ul>
+  </section></div>
+  <div class="col-12"><section class="card p-4"><div class="eyebrow">SUGGESTED NEXT STEPS</div><h3 class="h5 mt-1">Make your experience easier to understand</h3>
+    <ol class="analysis-suggestions">{% for suggestion in suggestions %}<li>{{ suggestion }}</li>{% endfor %}</ol>
+    <div class="analysis-method"><strong>How this score works</strong><span>TF-IDF cosine similarity (70%) + required-skill keyword overlap (30%). This local estimate can miss synonyms and context; review the source profile and job description. It is not a hiring decision.</span></div>
+  </section></div>
+</div>
+{% elif jobs %}
+<div class="empty-state"><div class="feature-icon mx-auto mb-3">RA</div><strong>Choose a job to generate a report</strong><p class="small mb-0 mt-1">Your profile and resume text are compared with the selected role only.</p></div>
+{% else %}
+<div class="empty-state"><strong>There are no job descriptions to compare yet.</strong><p class="small mb-0 mt-1">Check back after a hiring team posts an opening.</p></div>
+{% endif %}
+{% endblock %}

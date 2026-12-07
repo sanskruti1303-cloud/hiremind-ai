@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}AI career assistant · HireMind AI{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-lg-9">
+  <div class="d-flex justify-content-between align-items-end mb-3"><div><div class="eyebrow">PRIVATE, CONTEXT-AWARE ASSISTANT</div><h1 class="h2 mt-1 mb-0">Career assistant</h1></div>
+    <form method="post" action="{{ url_for('chat.clear_history') }}" id="clear-chat"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">Clear history</button></form>
+  </div>
+  <div class="chat-shell card"><div class="card-body p-3 p-md-4">
+    <div class="small text-secondary mb-3">Ask about your saved resume, job matches, career plan, interviews, or applications. Recent chat context is retained for your account only. Configure an OpenAI or Gemini key to enable conversational answers; otherwise the local assistant uses authorized HireMind records and labels its limits. HR retains all hiring decisions.</div>
+    <div id="chat-messages" class="chat-messages" aria-live="polite">
+      {% for message in messages %}<div class="chat-message {{ 'user-message' if message.role == 'user' else 'assistant-message' }}"><div class="small fw-semibold">{{ 'You' if message.role == 'user' else message.agent_name or 'HireMind' }}</div><div>{{ message.content }}</div></div>{% endfor %}
+      {% if not messages %}<div class="text-center text-secondary py-5" id="chat-empty">Try “recommend a job”, “help with my resume”, or “show my application status”.</div>{% endif %}
+    </div>
+    <div id="chat-status" class="small text-secondary mt-2" role="status" aria-live="polite"></div>
+    <form id="chat-form" class="d-flex gap-2 mt-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="visually-hidden" for="chat-input">Your question</label><input id="chat-input" class="form-control" maxlength="3000" placeholder="Ask about roles, skills, interviews, or applications…" required><button class="btn btn-primary">Send</button></form>
+    <div id="chat-error" class="small text-danger mt-2" role="alert"></div>
+  </div></div>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const chatForm = document.getElementById("chat-form");
+const chatInput = document.getElementById("chat-input");
+const chatArea = document.getElementById("chat-messages");
+const chatError = document.getElementById("chat-error");
+const chatStatus = document.getElementById("chat-status");
+const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+function addMessage(name, text, klass) {
+  document.getElementById("chat-empty")?.remove();
+  const item = document.createElement("div");
+  item.className = `chat-message ${klass}`;
+  const heading = document.createElement("div");
+  heading.className = "small fw-semibold";
+  heading.textContent = name;
+  const body = document.createElement("div");
+  body.textContent = text;
+  item.append(heading, body);
+  chatArea.append(item);
+  chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+chatForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const text = chatInput.value.trim();
+  if (!text) return;
+  chatInput.value = "";
+  chatError.textContent = "";
+  const send = chatForm.querySelector("button");
+  send.disabled = true;
+  send.textContent = "Thinking…";
+  chatStatus.textContent = "Retrieving information for your account…";
+  addMessage("You", text, "user-message");
+  try {
+    const data = new URLSearchParams({message: text, csrf_token: csrfToken});
+    const response = await fetch("{{ url_for('chat.assistant') }}", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: data,
+    });
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error(`The assistant returned an unreadable response (${response.status}).`);
+    }
+    if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+    const mode = result.mode === "local" ? "local, database-grounded response" : `${result.mode} response`;
+    addMessage(`${result.agent} · ${mode}`, result.reply, "assistant-message");
+    chatStatus.textContent = result.warning || `Response source: ${mode}.`;
+    if (result.warning) chatError.textContent = result.warning;
+  } catch (error) {
+    chatError.textContent = "The assistant could not reply just now. Please try again.";
+    chatStatus.textContent = "Your question could not be answered. Please retry.";
+    chatInput.value = text;
+  } finally {
+    send.disabled = false;
+    send.textContent = "Send";
+    chatInput.focus();
+  }
+});
+
+document.getElementById("clear-chat").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!confirm("Clear your chat history?")) return;
+  chatError.textContent = "";
+  try {
+    const response = await fetch(event.currentTarget.action, {
+      method: "POST",
+      headers: {"X-CSRFToken": csrfToken},
+    });
+    if (!response.ok) throw new Error(`Could not clear history (${response.status}).`);
+    location.reload();
+  } catch (error) {
+    chatError.textContent = error.message;
+  }
+});
+</script>
+{% endblock %}

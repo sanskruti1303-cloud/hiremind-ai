@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Candidate dashboard · HireMind AI{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+<div><div class="eyebrow">CANDIDATE WORKSPACE</div><h1 class="h2 mt-1 mb-0">Good to see you, {{ current_user.name.split(' ')[0] }}</h1><p class="text-secondary mb-0 mt-1">A snapshot of your progress and opportunities.</p></div>
+<div class="d-flex gap-2"><a class="btn btn-outline-primary" href="{{ url_for('interviews.interview_list') }}">Interviews</a><a class="btn btn-outline-primary" href="{{ url_for('main.career_guidance') }}">Career roadmap</a><a class="btn btn-primary" href="{{ url_for('chat.assistant') }}">Ask AI assistant</a></div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="metric-card"><span>Applications</span><strong>{{ applications|length }}</strong></div></div>
+  <div class="col-md-4"><div class="metric-card"><span>Saved jobs</span><strong>{{ saved|length }}</strong></div></div>
+  <div class="col-md-4"><div class="metric-card"><span>Resume</span><strong class="metric-label">{{ 'Uploaded' if profile.resume_path else 'Not uploaded' }}</strong></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <section class="card mb-4" id="profile"><div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-start gap-3"><div><div class="eyebrow">PROFILE</div><h2 class="h4 mt-1">{{ current_user.name }}</h2></div>
+        {% if profile.resume_path %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.download_resume', candidate_id=current_user.id) }}">Download resume</a>{% endif %}
+      </div>
+      <form method="post" action="{{ url_for('main.upload_resume') }}" enctype="multipart/form-data" class="upload-row my-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input class="form-control" type="file" name="resume" accept=".pdf,.docx" required>
+        <button class="btn btn-primary text-nowrap">Upload & parse</button>
+      </form>
+      <div class="form-text mb-3">PDF/DOCX · Max 10 MB · Text-based files only; scanned PDF OCR is not included.</div>
+      <form method="post" action="{{ url_for('main.update_profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">Name</label><input class="form-control" name="name" value="{{ current_user.name }}" maxlength="120"></div>
+          <div class="col-md-6"><label class="form-label">Phone</label><input class="form-control" name="phone" value="{{ profile.phone or '' }}"></div>
+          <div class="col-12"><label class="form-label">Technical skills</label><textarea class="form-control" name="skills" rows="2">{{ profile.skills or '' }}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Education</label><textarea class="form-control" name="education" rows="3">{{ profile.education or '' }}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Work experience</label><textarea class="form-control" name="experience" rows="3">{{ profile.experience or '' }}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Projects</label><textarea class="form-control" name="projects" rows="3">{{ profile.projects or '' }}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Certifications</label><textarea class="form-control" name="certifications" rows="3">{{ profile.certifications or '' }}</textarea></div>
+          <div class="col-12"><label class="form-label">Career goal</label><input class="form-control" name="career_goal" value="{{ profile.career_goal or '' }}" placeholder="e.g. Backend Developer"></div>
+        </div>
+        <button class="btn btn-dark mt-3">Save profile</button>
+      </form>
+    </div></section>
+    <section class="card"><div class="card-body p-4">
+      <div class="eyebrow">APPLICATION TRACKER</div><h2 class="h4 mt-1">Your applications</h2>
+      {% for application in applications %}
+        <div class="list-row">
+          <div><a class="fw-semibold text-decoration-none" href="{{ url_for('main.job_detail', job_id=application.job_id) }}">{{ application.job.title }}</a><div class="small text-secondary">{{ application.job.company }} · {{ application.match_score|int }}% local match</div></div>
+          <div class="text-end"><span class="badge text-bg-light border">{{ application.status }}</span><div class="mt-2 d-flex gap-1">
+            {% set round_one = application.interviews|selectattr('round_number', 'equalto', 1)|first %}
+            {% if round_one and round_one.submitted %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('interviews.take_interview', application_id=application.id, round_number=1) }}">Round 1 results</a>
+            {% elif round_one and round_one.schedule_status == 'Scheduled' %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('interviews.take_interview', application_id=application.id, round_number=1) }}">Start Round 1</a>
+            {% else %}<span class="small text-secondary">Round 1: waiting for HR to schedule</span>{% endif %}
+            {% set round_two = application.interviews|selectattr('round_number', 'equalto', 2)|first %}
+            {% if round_two and round_two.submitted %}<a class="btn btn-sm btn-primary" href="{{ url_for('interviews.take_interview', application_id=application.id, round_number=2) }}">Round 2 results</a>
+            {% elif application.status == 'Round 2 eligible' and round_two and round_two.schedule_status == 'Scheduled' %}<a class="btn btn-sm btn-primary" href="{{ url_for('interviews.take_interview', application_id=application.id, round_number=2) }}">Start Round 2</a>
+            {% elif application.status == 'Round 2 eligible' %}<span class="small text-secondary">Round 2: waiting for HR to schedule</span>{% endif %}
+          </div></div>
+        </div>
+      {% else %}<p class="text-secondary mb-0">No applications yet. Explore recommended roles below.</p>{% endfor %}
+    </div></section>
+  </div>
+  <div class="col-lg-5">
+    <section class="card mb-4"><div class="card-body p-4"><div class="eyebrow">YOUR PERFORMANCE</div><h2 class="h5 mt-1">Interview round scores</h2>
+      {% if interviews %}<canvas id="candidateChart" aria-label="Interview scores chart"></canvas>{% else %}<div class="chart-empty">Your saved interview scores will appear here after you complete a round.</div>{% endif %}
+    </div></section>
+    <section class="card mb-4"><div class="card-body p-4"><div class="eyebrow">RECOMMENDED ROLES</div><h2 class="h5 mt-1">Based on your profile</h2>
+      {% for result, job in matches %}<div class="recommendation-row"><div><a class="fw-semibold text-decoration-none" href="{{ url_for('main.job_detail', job_id=job.id) }}">{{ job.title }}</a><div class="small text-secondary">{{ job.company }} · {{ job.location }}</div><div class="small text-secondary">Missing: {{ result.missing_skills[:4]|join(', ') or 'None detected' }}</div><a class="small" href="{{ url_for('main.skill_gap', job_id=job.id) }}">Explore skill gap</a></div><div class="score-pill">{{ result.score }}%</div></div>
+      {% else %}<p class="text-secondary mb-0">No openings available yet.</p>{% endfor %}
+    </div></section>
+    <section class="card mb-4"><div class="card-body p-4"><div class="eyebrow">SAVED JOBS</div>
+      {% for job in saved_jobs %}<div class="border-top py-2"><a class="fw-semibold text-decoration-none" href="{{ url_for('main.job_detail', job_id=job.id) }}">{{ job.title }}</a><div class="small text-secondary">{{ job.company }}</div></div>{% else %}<p class="small text-secondary mb-0">Save roles to compare them later.</p>{% endfor %}
+    </div></section>
+    <section class="card"><div class="card-body p-4"><div class="eyebrow">NOTIFICATIONS</div>
+      {% for notice in notices %}<div class="small border-bottom py-2">{{ notice.message }}<div class="text-secondary">{{ notice.created_at.strftime('%b %d, %Y %H:%M') }}</div></div>{% else %}<p class="small text-secondary mb-0">No notifications yet.</p>{% endfor %}
+    </div></section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const roundLabels = [{% for interview in interviews %}{{ (interview.application.job.title ~ ' · R' ~ interview.round_number)|tojson }},{% endfor %}];
+const roundScores = [{% for interview in interviews %}{{ interview.score or 0 }},{% endfor %}];
+if(document.getElementById("candidateChart")){const axisColor=getComputedStyle(document.documentElement).getPropertyValue("--muted").trim()||"#a4a9c2";const gridColor=getComputedStyle(document.documentElement).getPropertyValue("--line").trim()||"#2a3045";new Chart(document.getElementById("candidateChart"),{type:"bar",data:{labels:roundLabels,datasets:[{label:"Practice rubric score",data:roundScores,backgroundColor:"#8d78ff",borderRadius:6}]},options:{scales:{x:{ticks:{color:axisColor},grid:{color:gridColor}},y:{beginAtZero:true,max:100,ticks:{color:axisColor},grid:{color:gridColor}}},plugins:{legend:{labels:{color:axisColor}}}}});}
+</script>
+{% endblock %}

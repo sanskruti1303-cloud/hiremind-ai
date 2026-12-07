@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Compare candidates · HireMind AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">HUMAN-LED REVIEW</div><h1 class="h2 mt-1">Compare candidates</h1><p class="text-secondary mb-0">Compare evidence for one role. Scores are advisory; HR retains the hiring decision.</p></div></div>
+<section class="card p-3 p-md-4 mb-4"><form method="get" action="{{ url_for('hr.compare_candidates') }}" class="row align-items-end g-3">
+  <div class="col-md-9"><label class="form-label" for="job_id">Select one of your openings</label><select class="form-select" id="job_id" name="job_id" required><option value="">Choose job</option>{% for item in jobs %}<option value="{{ item.id }}" {% if job and item.id == job.id %}selected{% endif %}>{{ item.title }} · {{ item.company }}</option>{% endfor %}</select></div>
+  <div class="col-md-3 d-grid"><button class="btn btn-primary">Compare applicants</button></div>
+</form></section>
+{% if job %}
+  <div class="d-flex justify-content-between align-items-center mb-3"><div><div class="eyebrow">{{ job.company }}</div><h2 class="h5 mt-1 mb-0">{{ job.title }}</h2></div><span class="result-count">{{ comparisons|length }} applicants</span></div>
+  {% if comparisons %}
+  <div class="table-responsive compare-table-wrap"><table class="table align-middle compare-table"><thead><tr><th>Candidate</th><th>Profile match</th><th>Round 1</th><th>Round 2</th><th>Status</th><th>Review</th></tr></thead><tbody>
+    {% for item in comparisons %}<tr>
+      <td><div class="d-flex align-items-center gap-2"><span class="compare-avatar">{{ item.application.candidate.name[:1]|upper }}</span><div><strong>{{ item.application.candidate.name }}</strong><small>{{ item.application.candidate.email }}</small></div></div></td>
+      <td><span class="compare-score">{{ item.score }}%</span><small class="d-block text-secondary mt-1">{{ item.matched|length }} matching skills</small></td>
+      <td>{{ item.round_scores.get(1)|round|int if item.round_scores.get(1) is not none else '—' }}{% if item.round_scores.get(1) is not none %}<small>/100</small>{% endif %}</td>
+      <td>{{ item.round_scores.get(2)|round|int if item.round_scores.get(2) is not none else '—' }}{% if item.round_scores.get(2) is not none %}<small>/100</small>{% endif %}</td>
+      <td><span class="badge text-bg-light border">{{ item.application.status }}</span></td>
+      <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('hr.candidate_report', application_id=item.application.id) }}">View report</a></td>
+    </tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty-state">No applicants for this opening yet.</div>{% endif %}
+  <p class="small text-secondary mt-3">Profile match uses text similarity and keyword overlap, not a validated hiring model. Review the complete profile, resume, interview report, and context before deciding.</p>
+{% else %}
+  <div class="empty-state"><div class="feature-icon mx-auto mb-3">CP</div><strong>Select an opening to compare its applicants</strong><p class="small mb-0 mt-1">Each applicant is shown with real saved application and interview data.</p></div>
+{% endif %}
+{% endblock %}

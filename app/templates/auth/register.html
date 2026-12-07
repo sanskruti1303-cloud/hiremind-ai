@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Create account · HireMind AI{% endblock %}
+{% block content %}
+<div class="auth-card card mx-auto"><div class="card-body p-4 p-md-5">
+  <div class="eyebrow">JOIN HIREMIND</div><h1 class="h2 mt-2">Create your account</h1>
+  <p class="text-secondary">Candidate and HR accounts have separate permissions. Admin accounts must be provisioned by an administrator.</p>
+  <form method="post" class="mt-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="name">Full name</label><input class="form-control mb-3" id="name" name="name" maxlength="120" required>
+    <label class="form-label" for="email">Email</label><input class="form-control mb-3" id="email" name="email" type="email" maxlength="254" required>
+    <label class="form-label" for="role">Account type</label><select class="form-select mb-3" id="role" name="role"><option value="candidate">Candidate</option><option value="hr">HR / Recruiter</option></select>
+    <label class="form-label" for="password">Password</label><input class="form-control mb-2" id="password" name="password" type="password" minlength="8" required>
+    <div class="form-text mb-4">At least 8 characters. Passwords are securely hashed.</div>
+    <button class="btn btn-primary w-100">Create account</button>
+  </form>
+  <p class="mt-4 mb-0 small text-center">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+</div></div>
+{% endblock %}

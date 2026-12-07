@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Interview result · HireMind AI{% endblock %}
+{% block content %}
+<div class="auth-card card mx-auto"><div class="card-body p-4 p-md-5">
+  <div class="eyebrow">ROUND {{ interview.round_number }} RESULT</div><h1 class="h2 mt-2">Practice report</h1>
+  <div class="display-4 fw-bold accent mt-3">{{ interview.score|round|int }}<span class="fs-4">/100</span></div>
+  <p class="text-secondary">{{ interview.feedback }}</p>
+  {% for answer in interview.answers %}<div class="answer-card mb-3"><div class="small fw-semibold">Question {{ loop.index }}</div><div>{{ answer.question.prompt }}</div><div class="mt-2"><strong>Your answer:</strong> {{ answer.answer_text or 'No answer provided' }}</div><div class="small text-secondary mt-1">Local rubric score: {{ answer.score|round|int }}/100 · {{ answer.feedback }}</div></div>{% endfor %}
+  <a class="btn btn-primary mt-2" href="{{ url_for('main.dashboard') }}">Back to dashboard</a>
+</div></div>
+{% endblock %}

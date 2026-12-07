@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} · HireMind AI{% endblock %}
+{% block content %}
+<a href="{{ url_for('main.index') }}" class="small text-decoration-none">← Browse roles</a>
+<div class="card mt-3"><div class="card-body p-4 p-md-5">
+  <div class="eyebrow">{{ job.company }} · {{ job.location }}</div><h1 class="display-6 fw-bold mt-2">{{ job.title }}</h1>
+  {% if score %}<div class="alert alert-primary d-inline-flex py-2 mt-2">Your local profile match: <strong class="ms-2">{{ score.score }}%</strong></div>
+    {% if score.missing_skills %}<p class="small text-secondary">Skills to consider: {{ score.missing_skills|join(', ') }}</p>{% endif %}
+  {% endif %}
+  <h2 class="h5 mt-4">About this role</h2><p class="text-secondary">{{ job.description }}</p>
+  <h2 class="h5 mt-4">Required skills</h2><p>{{ job.required_skills }}</p>
+  {% if current_user.is_authenticated and current_user.role == 'candidate' %}
+    <div class="d-flex gap-2 mt-4">
+      {% if not applied %}<form method="post" action="{{ url_for('main.apply_job', job_id=job.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Apply now</button></form>{% else %}<button class="btn btn-secondary" disabled>Already applied</button>{% endif %}
+      <form method="post" action="{{ url_for('main.save_job', job_id=job.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-primary">{{ 'Unsave job' if saved else 'Save job' }}</button></form>
+    </div>
+  {% elif not current_user.is_authenticated %}<a class="btn btn-primary mt-3" href="{{ url_for('auth.register') }}">Create an account to apply</a>{% endif %}
+</div></div>
+{% endblock %}

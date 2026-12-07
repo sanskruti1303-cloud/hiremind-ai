@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}HR dashboard · HireMind AI{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div><div class="eyebrow">RECRUITER WORKSPACE</div><h1 class="h2 mt-1 mb-0">Hiring overview</h1></div>
+  <div class="d-flex gap-2"><a class="btn btn-outline-primary" href="{{ url_for('hr.analytics') }}">View analytics</a><a class="btn btn-primary" href="{{ url_for('hr.new_job') }}">＋ Create job</a></div>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg"><div class="metric-card"><span>Openings</span><strong>{{ stats.jobs }}</strong></div></div>
+  <div class="col-6 col-lg"><div class="metric-card"><span>Applications</span><strong>{{ stats.applications }}</strong></div></div>
+  <div class="col-6 col-lg"><div class="metric-card"><span>Pending review</span><strong>{{ stats.pending }}</strong></div></div>
+  <div class="col-6 col-lg"><div class="metric-card"><span>Shortlisted</span><strong>{{ stats.shortlisted }}</strong></div></div>
+  <div class="col-6 col-lg"><div class="metric-card"><span>Interviews</span><strong>{{ stats.interviews }}</strong></div></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <section class="card mb-4"><div class="card-body p-4"><div class="eyebrow">RECRUITMENT FUNNEL</div><h2 class="h5 mt-1">Applications by status</h2>{% if applications %}<canvas id="funnelChart"></canvas>{% else %}<div class="chart-empty">Applications will appear here when candidates apply to your openings.</div>{% endif %}</div></section>
+    <section class="card"><div class="card-body p-4"><div class="eyebrow">CANDIDATE MANAGEMENT</div><h2 class="h5 mt-1">Applications</h2>
+      {% for application in applications %}
+        <div class="list-row align-items-start">
+          <div class="flex-grow-1"><a class="fw-semibold text-decoration-none" href="{{ url_for('hr.candidate_report', application_id=application.id) }}">{{ application.candidate.name }}</a>
+            <div class="small text-secondary">{{ application.job.title }} · {{ application.job.company }} · {{ application.match_score|int }}% local profile match</div>
+            <div class="small mt-1"><a href="{{ url_for('hr.candidate_report', application_id=application.id) }}">Candidate report & interview reviews</a>
+              {% if application.candidate.profile and application.candidate.profile.resume_path %} · <a href="{{ url_for('main.download_resume', candidate_id=application.candidate.id) }}">Resume</a>{% endif %}
+            </div>
+          </div>
+          <form method="post" action="{{ url_for('hr.update_application', application_id=application.id) }}" class="d-flex flex-wrap gap-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><select class="form-select form-select-sm" name="status" aria-label="Application status" required>
+              {% if application.status not in ['Applied', 'Shortlisted', 'Rejected', 'On hold', 'Interview Round 1', 'Hired'] %}<option value="" disabled selected>Current: {{ application.status }}</option>{% endif %}
+              {% for status in ['Applied', 'Shortlisted', 'Rejected', 'On hold', 'Interview Round 1', 'Hired'] %}<option {% if status == application.status %}selected{% endif %}>{{ status }}</option>{% endfor %}
+            </select><input class="form-control form-control-sm" name="remarks" maxlength="400" aria-label="HR remarks" placeholder="Remarks for selection/rejection"><button class="btn btn-sm btn-outline-primary">Update</button>
+          </form>
+        </div>
+      {% else %}<div class="empty-state">No candidates have applied to your job openings yet.</div>{% endfor %}
+    </div></section>
+  </div>
+  <div class="col-lg-4">
+    <section class="card"><div class="card-body p-4"><div class="eyebrow">YOUR JOB OPENINGS</div>
+      {% for job in jobs %}<div class="list-row"><div><div class="fw-semibold">{{ job.title }}</div><div class="small text-secondary">{{ job.company }} · {{ job.applications|length }} applications</div><a class="small" href="{{ url_for('hr.compare_candidates', job_id=job.id) }}">Compare applicants</a></div>
+        {% if job.hr_id == current_user.id %}<div class="d-flex gap-1"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('hr.edit_job', job_id=job.id) }}">Edit</a><form method="post" action="{{ url_for('hr.delete_job', job_id=job.id) }}" onsubmit="return confirm('Delete this role?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button></form></div>{% endif %}
+      </div>{% else %}<p class="text-secondary">No openings published.</p>{% endfor %}
+    </div></section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const appStatuses = {{ applications|map(attribute='status')|list|tojson }};
+const statusNames = [...new Set(appStatuses)];
+const funnelCanvas=document.getElementById("funnelChart");
+if(funnelCanvas){const axisColor=getComputedStyle(document.documentElement).getPropertyValue("--muted").trim()||"#a4a9c2";const gridColor=getComputedStyle(document.documentElement).getPropertyValue("--line").trim()||"#2a3045";new Chart(funnelCanvas,{type:"bar",data:{labels:statusNames,datasets:[{label:"Applications",data:statusNames.map(s=>appStatuses.filter(x=>x===s).length),backgroundColor:"#8d78ff",borderRadius:6}]},options:{plugins:{legend:{labels:{color:axisColor}}},scales:{x:{ticks:{color:axisColor},grid:{color:gridColor}},y:{beginAtZero:true,ticks:{precision:0,color:axisColor},grid:{color:gridColor}}}}});}
+</script>
+{% endblock %}

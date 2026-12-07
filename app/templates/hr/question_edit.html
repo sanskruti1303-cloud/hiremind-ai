@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Edit question · HireMind AI{% endblock %}
+{% block content %}
+<div class="form-page card mx-auto"><div class="card-body p-4 p-md-5"><div class="eyebrow">QUESTION BANK</div><h1 class="h2 mt-1">Edit question</h1>
+  <form method="post" class="mt-4"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label">Question</label><textarea class="form-control mb-3" name="prompt" rows="4" maxlength="700" required>{{ question.prompt }}</textarea>
+    <label class="form-label">Job role</label><input class="form-control mb-3" name="role" value="{{ question.role }}" maxlength="100">
+    <label class="form-label">Topic</label><input class="form-control mb-3" name="topic" value="{{ question.topic }}" maxlength="100">
+    <label class="form-label">Difficulty</label><select class="form-select mb-4" name="difficulty">{% for value in ['Easy','Medium','Hard'] %}<option {% if question.difficulty == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+    <button class="btn btn-primary">Save question</button> <a class="btn btn-outline-secondary" href="{{ url_for('hr.questions') }}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Candidate report · HireMind AI{% endblock %}
+{% block content %}
+<a href="{{ url_for('hr.dashboard') }}" class="small text-decoration-none">← Back to dashboard</a>
+<div class="d-flex justify-content-between align-items-start mt-3 mb-4"><div><div class="eyebrow">CANDIDATE REVIEW</div><h1 class="h2 mt-1">{{ application.candidate.name }}</h1><p class="text-secondary mb-0">{{ application.candidate.email }} · {{ application.job.title }} · {{ application.match_score|int }}% local match</p></div><span class="badge text-bg-light border fs-6">{{ application.status }}</span></div>
+<div class="row g-4">
+  <div class="col-lg-5"><section class="card"><div class="card-body p-4"><h2 class="h5">Candidate profile</h2>
+    {% for label, value in [('Skills', application.candidate.profile.skills), ('Education', application.candidate.profile.education), ('Experience', application.candidate.profile.experience), ('Projects', application.candidate.profile.projects), ('Certifications', application.candidate.profile.certifications)] %}
+      <div class="border-top py-2"><div class="small fw-semibold text-secondary">{{ label }}</div><div>{{ value or 'Not provided' }}</div></div>
+    {% endfor %}
+    {% if application.candidate.profile.resume_path %}<a class="btn btn-outline-primary btn-sm mt-2" href="{{ url_for('main.download_resume', candidate_id=application.candidate.id) }}">Download resume</a>{% endif %}
+  </div></section></div>
+  <div class="col-lg-7"><section class="card mb-4"><div class="card-body p-4"><h2 class="h5">Interview reports</h2>
+    {% for interview in interviews %}<div class="border-top py-3"><div class="d-flex justify-content-between"><strong>Round {{ interview.round_number }}</strong><span>{{ interview.score|round|int if interview.score is not none else '—' }}/100 · {{ 'Completed' if interview.submitted else interview.schedule_status }}</span></div>
+      {% if interview.scheduled_at %}<p class="small text-secondary">Scheduled: {{ interview.scheduled_at.strftime('%b %d, %Y at %I:%M %p UTC') }}</p>{% endif %}<p class="small text-secondary">{{ interview.feedback }}</p>
+      {% for answer in interview.answers %}<div class="answer-card mt-2"><strong>Q:</strong> {{ answer.question.prompt }}<div class="mt-1"><strong>Answer:</strong> {{ answer.answer_text or 'No answer provided' }}</div><div class="small text-secondary">Rubric score: {{ answer.score|round|int }}/100 · {{ answer.feedback }}</div></div>{% endfor %}
+      {% if not interview.submitted and ((interview.round_number == 1 and application.status in ['Applied', 'Shortlisted', 'Interview Round 1']) or (interview.round_number == 2 and application.status == 'Round 2 eligible')) %}
+        <form class="row g-2 align-items-end mt-2" method="post" action="{{ url_for('hr.schedule_interview', application_id=application.id, round_number=interview.round_number) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="col-sm-8"><label class="form-label small" for="schedule-{{ interview.round_number }}">{{ 'Reschedule' if interview.schedule_status == 'Scheduled' else 'Schedule' }} date and time</label><input class="form-control form-control-sm" id="schedule-{{ interview.round_number }}" type="datetime-local" name="scheduled_at" required></div>
+          <div class="col-sm-4"><button class="btn btn-sm btn-outline-primary w-100">{{ 'Reschedule' if interview.schedule_status == 'Scheduled' else 'Schedule interview' }}</button></div>
+        </form>
+        {% if interview.schedule_status == 'Scheduled' %}<form class="mt-2" method="post" action="{{ url_for('hr.cancel_interview', application_id=application.id, round_number=interview.round_number) }}" onsubmit="return confirm('Cancel this scheduled interview?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Cancel scheduled interview</button></form>{% endif %}
+      {% endif %}
+      {% if interview.submitted and application.status == ('Interview Round 1' if interview.round_number == 1 else 'Interview Round 2') %}
+        <div class="decision-panel mt-3">
+          <div class="small text-secondary mb-2">Local practice-rubric suggestion: <strong>{{ 'Pass' if interview.score >= 60 else 'Fail' }}</strong>. This is not a validated assessment; your documented HR review controls the outcome.</div>
+          <form method="post" action="{{ url_for('hr.interview_decision', application_id=application.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="round_number" value="{{ interview.round_number }}">
+            <label class="form-label small" for="remarks-{{ interview.round_number }}">HR remarks <span class="text-secondary">(required for a different decision or hold)</span></label>
+            <textarea class="form-control mb-2" id="remarks-{{ interview.round_number }}" name="remarks" maxlength="400" rows="2" placeholder="Document evidence, rationale, or next steps"></textarea>
+            <div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-success" name="decision" value="pass">Mark Round {{ interview.round_number }} passed</button><button class="btn btn-sm btn-outline-danger" name="decision" value="fail">Mark Round {{ interview.round_number }} failed</button><button class="btn btn-sm btn-outline-secondary" name="decision" value="hold">Put on hold</button></div>
+          </form>
+        </div>
+      {% endif %}
+    </div>{% else %}<p class="text-secondary">No interview reports yet.</p>{% endfor %}
+    {% for round_number in [1, 2] %}
+      {% set round_exists = interviews|selectattr('round_number', 'equalto', round_number)|list %}
+      {% set can_schedule = (round_number == 1 and application.status in ['Applied', 'Shortlisted']) or (round_number == 2 and application.status == 'Round 2 eligible') %}
+      {% if not round_exists and can_schedule %}
+        <form class="row g-2 align-items-end mt-2" method="post" action="{{ url_for('hr.schedule_interview', application_id=application.id, round_number=round_number) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="col-sm-8"><label class="form-label small" for="schedule-{{ round_number }}">Schedule Round {{ round_number }}</label><input class="form-control form-control-sm" id="schedule-{{ round_number }}" type="datetime-local" name="scheduled_at" required></div>
+          <div class="col-sm-4"><button class="btn btn-sm btn-outline-primary w-100">Schedule interview</button></div>
+        </form>
+      {% endif %}
+    {% endfor %}
+  </div></section>
+  <section class="card"><div class="card-body p-4"><h2 class="h5">Integrity review</h2><p class="small text-secondary">Monitoring signals are not proof of misconduct and never decide an outcome. Consider consent, accessibility, network conditions, and candidate context. No camera, microphone, transcript, or screen recording is collected.</p>
+    {% for interview in interviews %}
+      <article class="border-top py-3">
+        <div class="d-flex flex-wrap justify-content-between gap-2"><strong>Round {{ interview.round_number }} · {{ application.job.title }}</strong><span class="small text-secondary">{{ interview.scheduled_at.strftime('%b %d, %Y at %I:%M %p UTC') if interview.scheduled_at else 'Not scheduled' }}</span></div>
+        {% if interview.consent %}
+          <div class="small text-secondary mt-2">Consent recorded {{ interview.consent.decided_at.strftime('%b %d, %Y %H:%M UTC') }} · Browser activity: {{ 'Opted in' if interview.consent.browser_monitoring else 'Not enabled' }} · Device status: {{ 'Opted in' if interview.consent.device_status_monitoring else 'Not enabled' }}</div>
+        {% else %}<div class="small text-secondary mt-2">No monitoring consent decision is recorded.</div>{% endif %}
+        <div class="small mt-2"><strong>Recording availability:</strong> No recording is collected or available.</div>
+        <h3 class="h6 mt-3">Event timeline</h3>
+        {% for event in interview.integrity_events|sort(attribute='occurred_at') %}
+          <div class="integrity-timeline-item {{ 'technical' if event.category == 'technical' else 'browser' }}">
+            <span class="integrity-category">{{ 'Technical status / interruption' if event.category == 'technical' else 'Browser activity review signal' }}</span>
+            <div class="small fw-semibold">{{ event.event_type|replace('-', ' ')|title }}</div>
+            <div class="small text-secondary">{{ event.occurred_at.strftime('%b %d, %Y %H:%M:%S UTC') }}{% if event.duration_ms %} · Duration {{ (event.duration_ms / 1000)|round(1) }} seconds{% endif %}</div>
+          </div>
+        {% else %}<p class="small text-secondary">No consented events recorded for this interview.</p>{% endfor %}
+        <form method="post" action="{{ url_for('hr.update_interview_review_notes', interview_id=interview.id) }}" class="mt-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="form-label small fw-semibold" for="review-notes-{{ interview.id }}">HR review notes (private to the hiring team)</label>
+          <textarea class="form-control" id="review-notes-{{ interview.id }}" name="review_notes" rows="3" maxlength="2000" placeholder="Add context, accessibility considerations, or follow-up needed">{{ interview.review_notes or '' }}</textarea>
+          <button class="btn btn-sm btn-outline-primary mt-2">Save review notes</button>
+        </form>
+      </article>
+    {% else %}<p class="small text-secondary mb-0">No interviews to review.</p>{% endfor %}
+    {% for event in integrity %}{% if 'Application ' ~ application.id in event.detail %}<div class="small border-top py-2">Legacy activity: {{ event.action }} · {{ event.created_at.strftime('%b %d, %Y %H:%M:%S UTC') }}</div>{% endif %}{% endfor %}
+  </div></section></div>
+</div>
+<section class="card mt-4"><div class="card-body p-4"><h2 class="h5">HR interview decision history</h2><p class="small text-secondary">These audit records show the HR account, timestamp, rubric suggestion, final decision, and remarks. The rubric does not decide hiring outcomes.</p>
+  {% for decision in decisions %}<div class="border-top py-2 small"><strong>{{ decision.created_at.strftime('%b %d, %Y %H:%M:%S') }}</strong> · HR user #{{ decision.actor_id }}<div>{{ decision.detail }}</div></div>{% else %}<p class="text-secondary mb-0">No HR interview decisions recorded yet.</p>{% endfor %}
+</div></section>
+<section class="card mt-4"><div class="card-body p-4"><h2 class="h5">Email delivery log</h2><p class="small text-secondary">“Sent” means the configured SMTP server accepted the message; it does not guarantee inbox delivery.</p>
+  {% for email in email_logs %}<div class="border-top py-2 small"><strong>{{ email.subject }}</strong> · {{ 'Failed' if email.status == 'not_configured' else email.status|title }} · {{ email.created_at.strftime('%b %d, %Y %H:%M') }}{% if email.sent_at %} · SMTP accepted {{ email.sent_at.strftime('%b %d, %Y %H:%M') }}{% endif %}<div class="text-secondary">{{ email.detail }}</div></div>{% else %}<p class="text-secondary mb-0">No email events recorded for this candidate and job yet.</p>{% endfor %}
+</div></section>
+{% endblock %}

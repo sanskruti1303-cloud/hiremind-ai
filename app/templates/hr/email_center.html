@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Email delivery · HireMind AI{% endblock %}
+{% block content %}
+<div class="eyebrow">HR / ADMIN TOOLS</div>
+<h1 class="h2 mt-1">Email delivery</h1>
+<p class="text-secondary">Check mail settings, send a real test message, and review delivery outcomes. “Sent” means the provider accepted the message, not that it reached the inbox.</p>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <section class="card h-100">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h5 mb-0">Mail configuration</h2>
+          <span class="badge {{ 'text-bg-success' if smtp.ready else 'text-bg-warning' }}">{{ 'Configured' if smtp.ready else 'Needs attention' }}</span>
+        </div>
+        <dl class="row small mb-4">
+          <dt class="col-7 text-secondary">Transport</dt><dd class="col-5">{{ 'SMTP' if smtp.transport == 'smtp' else 'HTTPS API' }}</dd>
+          <dt class="col-7 text-secondary">Server</dt><dd class="col-5">{{ smtp.host }}</dd>
+          <dt class="col-7 text-secondary">Port</dt><dd class="col-5">{{ smtp.port }}</dd>
+          <dt class="col-7 text-secondary">Encryption</dt><dd class="col-5">{{ smtp.tls_mode }}</dd>
+          <dt class="col-7 text-secondary">Username</dt><dd class="col-5">{{ 'Configured' if smtp.username_configured else 'Missing' }}</dd>
+          <dt class="col-7 text-secondary">Password</dt><dd class="col-5">{{ 'Configured' if smtp.password_configured else 'Missing' }}</dd>
+          <dt class="col-7 text-secondary">Sender address</dt><dd class="col-5">{{ 'Configured' if smtp.sender_configured else 'Missing' }}</dd>
+          <dt class="col-7 text-secondary">Sender matches login</dt><dd class="col-5">{{ 'Yes' if smtp.sender_matches_username else 'No' }}</dd>
+        </dl>
+        <h3 class="h6">Send a test email</h3>
+        <p class="small text-secondary">The message is sent to the address you enter. No password or secret is shown here.</p>
+        <form method="post" action="{{ url_for('hr.send_test_email') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="test_nonce" value="{{ test_nonce }}">
+          <label class="form-label" for="test-recipient">Recipient email</label>
+          <input class="form-control mb-3" id="test-recipient" name="recipient" type="email" maxlength="254" required autocomplete="email">
+          <button class="btn btn-primary" type="submit">Send test email</button>
+        </form>
+        {% if not smtp.ready %}
+          <div class="small text-warning mt-3">
+            {% if smtp.transport == 'smtp' %}
+              Gmail needs two-step verification plus a current 16-character App Password in SMTP_PASSWORD, port 587 with STARTTLS (or 465 with SMTP_USE_SSL), and SMTP_FROM matching SMTP_USERNAME. Run <code>flask --app run.py send-test-email</code> to see the provider's exact reply.
+            {% else %}
+              Set RESEND_API_KEY and use a RESEND_FROM address on a domain verified in Resend. Run <code>flask --app run.py send-test-email</code> to see the provider's exact reply.
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="card">
+      <div class="card-body p-4">
+        <h2 class="h5">Recent delivery logs</h2>
+        <p class="small text-secondary">Messages are queued only after their application or interview data commits. Temporary SMTP failures remain Pending for retry.</p>
+        {% for email in email_logs %}
+          <article class="border-top py-3">
+            <div class="d-flex justify-content-between gap-3">
+              <div><strong>{{ email.subject }}</strong><div class="small text-secondary">{{ email.recipient }} · {{ email.email_type|replace('_', ' ')|title }}</div></div>
+              <span class="badge {% if email.status == 'sent' %}text-bg-success{% elif email.status == 'pending' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ 'Failed' if email.status == 'not_configured' else email.status|title }}</span>
+            </div>
+            <div class="small text-secondary mt-1">{{ email.detail }}</div>
+            <div class="small text-secondary">{{ email.created_at.strftime('%b %d, %Y %H:%M UTC') }}{% if email.sent_at %} · Accepted {{ email.sent_at.strftime('%b %d, %Y %H:%M UTC') }}{% endif %}{% if email.last_attempt_at %} · Attempts: {{ email.attempt_count }}{% endif %}</div>
+            {% if email.status == 'failed' and email.id in retryable_ids %}
+              <form class="mt-2" method="post" action="{{ url_for('hr.retry_email', email_log_id=email.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-primary" type="submit">Retry failed email</button>
+              </form>
+            {% endif %}
+          </article>
+        {% else %}
+          <p class="small text-secondary mb-0">No email delivery events are available yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

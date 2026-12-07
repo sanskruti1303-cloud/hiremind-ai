@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Skill gap analysis · HireMind AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">GROW WITH INTENTION</div><h1 class="h2 mt-1">Skill gap analysis</h1><p class="text-secondary mb-0">Compare your profile with a role and find a practical next step.</p></div></div>
+<section class="card p-3 p-md-4 mb-4">
+  <form method="get" action="{{ url_for('main.skill_gap') }}" class="row align-items-end g-3">
+    <div class="col-md-9"><label class="form-label" for="job_id">Choose a target role</label><select class="form-select" name="job_id" id="job_id" required><option value="">Select a job opening</option>{% for item in jobs %}<option value="{{ item.id }}" {% if job and item.id == job.id %}selected{% endif %}>{{ item.title }} · {{ item.company }}</option>{% endfor %}</select></div>
+    <div class="col-md-3 d-grid"><button class="btn btn-primary">Analyze my skills</button></div>
+  </form>
+</section>
+{% if result and job %}
+<div class="row g-4">
+  <div class="col-lg-4"><section class="card p-4 h-100">
+    <div class="eyebrow">TARGET ROLE</div><h2 class="h4 mt-2">{{ job.title }}</h2><p class="text-secondary">{{ job.company }} · {{ job.location }}</p>
+    <div class="match-meter"><div class="match-meter-ring" style="--score: {{ result.score }}%"><div><strong>{{ result.score }}%</strong><span>profile match</span></div></div></div>
+    <p class="small text-secondary mt-3 mb-0">Local estimate combines TF-IDF text similarity and required-skill overlap. It is not a hiring decision.</p>
+  </section></div>
+  <div class="col-lg-8"><section class="card p-4 h-100">
+    <div class="eyebrow">YOUR SKILL SNAPSHOT</div><h2 class="h5 mt-2">What to focus on</h2>
+    <div class="row g-3 mt-1">
+      <div class="col-md-6"><div class="skill-panel skill-panel-positive"><h3 class="h6">Skills found in your profile</h3><div class="skill-chips">{% for item in result.matched_skills %}<span>{{ item }}</span>{% else %}<span>Add skills to your profile</span>{% endfor %}</div></div></div>
+      <div class="col-md-6"><div class="skill-panel skill-panel-focus"><h3 class="h6">Skills to strengthen</h3><div class="skill-chips">{% for item in result.missing_skills %}<span>{{ item }}</span>{% else %}<span>No keyword gaps detected</span>{% endfor %}</div></div></div>
+    </div>
+    <div class="roadmap-mini mt-4"><h3 class="h6">Practical next steps</h3><ol class="mb-0"><li>Pick one missing skill and use the official documentation to learn its fundamentals.</li><li>Build a small project that demonstrates the skill in the context of {{ job.title }}.</li><li>Add the project, tools used, and measurable outcome to your profile.</li></ol></div>
+    <a class="btn btn-outline-primary mt-3" href="{{ url_for('main.career_guidance') }}">Create a career roadmap <span aria-hidden="true">→</span></a>
+  </section></div>
+</div>
+{% else %}
+<div class="empty-state"><div class="feature-icon mx-auto mb-3">SG</div><strong>Choose a role to see your skill gaps</strong><p class="small mb-0 mt-1">Your profile is compared with the skills listed by the hiring team.</p></div>
+{% endif %}
+{% endblock %}

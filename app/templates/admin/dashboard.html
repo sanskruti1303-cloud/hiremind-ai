@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Administrator dashboard · HireMind AI{% endblock %}
+{% block content %}
+<div class="mb-4"><div class="eyebrow">PLATFORM ADMINISTRATION</div><h1 class="h2 mt-1">Administrator dashboard</h1><p class="text-secondary">Platform totals exclude demo records unless explicitly labeled.</p></div>
+<div class="row g-3">
+  {% for label, value in [('Real accounts', stats.users), ('Candidates', stats.candidates), ('HR accounts', stats.hr_users), ('Admin accounts', stats.admins), ('Real job openings', stats.jobs), ('Real applications', stats.applications)] %}
+    <div class="col-6 col-lg-4"><div class="metric-card"><span>{{ label }}</span><strong>{{ value }}</strong></div></div>
+  {% endfor %}
+</div>
+<section class="card mt-4"><div class="card-body p-4">
+  <div class="eyebrow">ISOLATED SAMPLE DATA</div><h2 class="h5 mt-1">Demo records</h2>
+  <p class="mb-0">{{ stats.demo_users }} demo accounts · {{ stats.demo_jobs }} demo jobs. Load or reset demo data with the documented Flask CLI commands.</p>
+</div></section>
+<div class="d-flex flex-wrap gap-2 mt-4"><a class="btn btn-primary" href="{{ url_for('hr.dashboard') }}">Open recruitment workspace</a><a class="btn btn-outline-primary" href="{{ url_for('hr.analytics') }}">Platform analytics</a></div>
+{% endblock %}

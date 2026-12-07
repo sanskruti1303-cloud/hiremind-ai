@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Question bank · HireMind AI{% endblock %}
+{% block content %}
+<div class="eyebrow">INTERVIEW TOOLKIT</div><h1 class="h2 mt-1">Question bank</h1><p class="text-secondary">Questions are randomly selected for practice. Round 2 excludes the Round 1 question IDs.</p>
+<div class="row g-4">
+  <div class="col-lg-4"><section class="card"><div class="card-body p-4"><h2 class="h5">Add a question</h2>
+    <form method="post" action="{{ url_for('hr.add_question') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label">Question</label><textarea class="form-control mb-3" name="prompt" rows="4" maxlength="700" required></textarea>
+      <label class="form-label">Job role</label><input class="form-control mb-3" name="role" value="General" maxlength="100">
+      <label class="form-label">Topic</label><input class="form-control mb-3" name="topic" value="Technical" maxlength="100">
+      <label class="form-label">Difficulty</label><select class="form-select mb-4" name="difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option></select>
+      <button class="btn btn-primary">Add to bank</button>
+    </form>
+  </div></section></div>
+  <div class="col-lg-8"><section class="card"><div class="card-body p-4"><h2 class="h5">Available questions ({{ questions|length }})</h2>
+    {% for question in questions %}<div class="list-row"><div><div>{{ question.prompt }}</div><div class="small text-secondary">{{ question.role }} · {{ question.topic }} · {{ question.difficulty }}</div></div>
+      <div class="d-flex gap-1"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('hr.edit_question', question_id=question.id) }}">Edit</a><form method="post" action="{{ url_for('hr.delete_question', question_id=question.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Delete</button></form></div>
+    </div>{% endfor %}
+  </div></section></div>
+</div>
+{% endblock %}

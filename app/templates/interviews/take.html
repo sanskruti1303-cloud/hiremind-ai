@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Interview Round {{ interview.round_number }} · HireMind AI{% endblock %}
+{% block content %}
+{% if consent_pending %}
+  <div class="page-heading"><div><div class="eyebrow">{{ application.job.title }} · {{ application.job.company }}</div><h1 class="h2 mt-1">Before Round {{ interview.round_number }}</h1><p class="text-secondary mb-0">Review optional monitoring choices before opening your interview.</p></div></div>
+  <section class="card interview-consent-card p-4 p-md-5">
+    <div class="eyebrow">TRANSPARENT, OPTIONAL REVIEW SIGNALS</div><h2 class="h4 mt-2">Your privacy and consent</h2>
+    <p>HireMind does not record or upload your camera video, microphone audio, speech transcripts, or screen. No face detection or face counting is used. Camera and microphone access is requested only after you click a device button and approve the browser prompt. Browser speech recognition may be processed by your browser provider.</p>
+    <p>If you opt in below, the app may save timestamps for the selected browser events or device connection/interruption status, associated with this interview and your account. These are review indicators only, not proof of misconduct and never an automatic rejection. HR is asked to consider accessibility, interruptions, and technical problems. New integrity events are retained for 180 days; the system does not automatically delete them until the cleanup task is scheduled.</p>
+    <form method="post" action="{{ url_for('interviews.record_interview_consent', interview_id=interview.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="consent_submitted" value="1">
+      <div class="form-check mb-3"><input class="form-check-input" id="browser-monitoring" name="browser_monitoring" value="yes" type="checkbox">
+        <label class="form-check-label" for="browser-monitoring"><strong>Optional browser activity signals</strong><span class="d-block small text-secondary">Tab visibility, window focus changes, fullscreen exits, and whether copy/paste actions occurred. The copied or pasted text is not collected.</span></label>
+      </div>
+      <div class="form-check mb-4"><input class="form-check-input" id="device-monitoring" name="device_status_monitoring" value="yes" type="checkbox">
+        <label class="form-check-label" for="device-monitoring"><strong>Optional device status signals</strong><span class="d-block small text-secondary">Camera, microphone, and explicitly started/stopped local screen-share status. No media or screen contents are sent to HR.</span></label>
+      </div>
+      <p class="small text-secondary">You can leave both options unchecked and continue. Device access and screen sharing remain separately controlled by you.</p>
+      <button class="btn btn-primary">Save choices and continue</button>
+      <a class="btn btn-outline-secondary ms-2" href="{{ url_for('interviews.interview_list') }}">Back to interviews</a>
+    </form>
+  </section>
+{% else %}
+<div class="d-flex flex-wrap justify-content-between gap-3 mb-4">
+  <div><div class="eyebrow">{{ application.job.title }} · {{ application.job.company }} · Round {{ interview.round_number }}</div><h1 class="h2 mt-1">Interview</h1><p class="small text-secondary mb-0">Your editable answers are submitted to HR for human review. Practice-rubric feedback is advisory, not a hiring decision.</p></div>
+  <div class="timer-card"><span class="small text-secondary">TIME LEFT</span><strong id="timer">30:00</strong></div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <form method="post" id="interview-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="d-flex align-items-center justify-content-between mb-3"><span id="question-progress" class="small text-secondary" aria-live="polite"></span><span class="small text-secondary">Answers save when you submit the interview.</span></div>
+      {% for question in questions %}
+        <section class="card mb-3 question-card"><div class="card-body p-4">
+          <div class="d-flex justify-content-between gap-2"><span class="eyebrow">QUESTION {{ loop.index }} / {{ questions|length }}</span><span class="badge text-bg-light">{{ question.topic }} · {{ question.difficulty }}</span></div>
+          <h2 class="h5 mt-3">{{ question.prompt }}</h2>
+          <label class="visually-hidden" for="answer-{{ question.id }}">Your answer</label>
+          <textarea class="form-control answer-box" id="answer-{{ question.id }}" name="answer_{{ question.id }}" rows="7" maxlength="12000" placeholder="Type your answer, or use browser speech-to-text after enabling it."></textarea>
+          <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-sm btn-outline-secondary speak-question" type="button" data-text="{{ question.prompt|e }}">Read question aloud</button>
+            <button class="btn btn-sm btn-outline-primary speech-button" type="button" data-target="answer-{{ question.id }}">Dictate answer</button></div>
+        </div></section>
+      {% endfor %}
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex gap-2"><button id="previous-question" class="btn btn-outline-secondary" type="button">Previous</button><button id="next-question" class="btn btn-outline-secondary" type="button">Next question</button></div>
+        <button class="btn btn-primary btn-lg" onclick="return confirm('Submit your answers now? You cannot edit them after submission.')">Submit interview answers</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-4">
+    <section class="card mb-3"><div class="card-body p-3">
+      <div class="d-flex justify-content-between align-items-center"><strong>Live camera preview</strong><span id="camera-status" class="device-indicator">Off</span></div>
+      <video id="camera-preview" class="camera-preview mt-2" autoplay muted playsinline controls aria-label="Your local live camera preview"></video>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button id="camera-start" class="btn btn-sm btn-outline-primary" type="button">Start camera</button><button id="camera-stop" class="btn btn-sm btn-outline-secondary" type="button">Stop camera</button><button id="camera-restart" class="btn btn-sm btn-outline-secondary" type="button">Restart camera</button>
+      </div>
+      <div class="mt-3"><strong>Microphone</strong> <span id="microphone-status" class="device-indicator">Off</span></div>
+      <div class="d-flex flex-wrap gap-2 mt-2"><button id="microphone-start" class="btn btn-sm btn-outline-primary" type="button">Start microphone</button><button id="microphone-stop" class="btn btn-sm btn-outline-secondary" type="button">Stop microphone</button></div>
+      <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="media-consent">
+        <label class="form-check-label small" for="media-consent">I agree to enable device access on this device when I explicitly click Start. No audio or video is recorded or uploaded.</label>
+      </div>
+      <div class="row g-2 mt-2"><div class="col-6"><label class="form-label small" for="camera-device">Camera device</label><select class="form-select form-select-sm" id="camera-device" disabled><option value="">Default camera</option></select></div><div class="col-6"><label class="form-label small" for="microphone-device">Microphone device</label><select class="form-select form-select-sm" id="microphone-device" disabled><option value="">Default microphone</option></select></div></div>
+      <div class="d-flex align-items-center gap-2 mt-3"><button id="test-speaker" class="btn btn-sm btn-outline-secondary" type="button">Test speaker</button><label class="small text-secondary" for="speaker-volume">Volume</label><input id="speaker-volume" type="range" min="0" max="1" step="0.1" value="0.8" aria-label="Speaker test volume"></div>
+      <div id="device-status" class="small text-secondary mt-2" role="status" aria-live="polite"></div>
+    </div></section>
+    <section class="card mb-3"><div class="card-body p-3">
+      <div class="eyebrow">OPTIONAL SCREEN SHARE</div><p class="small text-secondary mt-2">Sharing is local to your device and is not sent to or recorded by HR. Your browser will ask you to choose what to share.</p>
+      <button id="screen-share-start" class="btn btn-sm btn-outline-secondary" type="button">Choose screen to share</button><button id="screen-share-stop" class="btn btn-sm btn-outline-danger" type="button" hidden>Stop sharing</button>
+      <video id="screen-preview" class="camera-preview mt-2" autoplay muted playsinline hidden aria-label="Local screen-share preview"></video>
+      <div id="screen-share-status" class="small text-secondary mt-2" role="status" aria-live="polite"></div>
+    </div></section>
+    <section class="card"><div class="card-body p-3">
+      <div class="eyebrow">SESSION NOTES</div><p class="small text-secondary mt-2 mb-2">No recording or face detection is active. Optional monitoring choices can be changed below; events are review indicators only.</p>
+      <details class="small"><summary>Monitoring choices</summary>
+        <form method="post" action="{{ url_for('interviews.record_interview_consent', interview_id=interview.id) }}" class="mt-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="consent_submitted" value="1">
+          <div class="form-check mb-2"><input class="form-check-input" id="browser-monitoring-update" name="browser_monitoring" value="yes" type="checkbox" {% if interview.consent.browser_monitoring %}checked{% endif %}><label class="form-check-label" for="browser-monitoring-update">Browser activity signals</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" id="device-monitoring-update" name="device_status_monitoring" value="yes" type="checkbox" {% if interview.consent.device_status_monitoring %}checked{% endif %}><label class="form-check-label" for="device-monitoring-update">Device status signals</label></div>
+          <button class="btn btn-sm btn-outline-primary">Save choices</button>
+        </form>
+      </details>
+      <div id="speech-status" class="small text-secondary mt-3" role="status" aria-live="polite"></div>
+    </div></section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if not consent_pending %}
+<script>window.HIREMIND_INTERVIEW={{ {
+  "interviewId": interview.id,
+  "browserMonitoring": interview.consent.browser_monitoring,
+  "deviceStatusMonitoring": interview.consent.device_status_monitoring
+}|tojson }};</script>
+<script src="{{ url_for('static', filename='interview.js') }}"></script>
+{% endif %}
+{% endblock %}

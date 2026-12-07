@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Profile settings · HireMind AI{% endblock %}
+{% block content %}
+<div class="mb-4"><div class="eyebrow">ACCOUNT</div><h1 class="h2 mt-1 mb-1">Profile settings</h1><p class="text-secondary mb-0">Manage your profile, sign-in details, and account privacy.</p></div>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <section class="card"><div class="card-body p-4">
+      <h2 class="h5">Profile and account</h2>
+      <form method="post" class="mt-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label" for="name">Name</label><input id="name" class="form-control" name="name" value="{{ current_user.name }}" maxlength="120" required></div>
+          <div class="col-md-6"><label class="form-label" for="email">Email</label><input id="email" class="form-control" name="email" type="email" value="{{ current_user.email }}" maxlength="254" required></div>
+          {% if current_user.role == 'candidate' %}
+            <div class="col-md-6"><label class="form-label" for="phone">Phone</label><input id="phone" class="form-control" name="phone" value="{{ profile.phone or '' }}" maxlength="40"></div>
+            <div class="col-md-6"><label class="form-label" for="career_goal">Career goal</label><input id="career_goal" class="form-control" name="career_goal" value="{{ profile.career_goal or '' }}" maxlength="200"></div>
+            {% for label, field in [('Education', 'education'), ('Technical skills', 'skills'), ('Projects', 'projects'), ('Certifications', 'certifications'), ('Experience', 'experience')] %}
+              <div class="col-12"><label class="form-label" for="{{ field }}">{{ label }}</label><textarea class="form-control" id="{{ field }}" name="{{ field }}" rows="3">{{ profile|attr(field) or '' }}</textarea></div>
+            {% endfor %}
+          {% endif %}
+          <div class="col-12"><hr><h3 class="h6">Change password <span class="text-secondary">(optional)</span></h3></div>
+          <div class="col-md-4"><label class="form-label" for="current_password">Current password</label><input class="form-control" id="current_password" name="current_password" type="password" autocomplete="current-password"></div>
+          <div class="col-md-4"><label class="form-label" for="new_password">New password</label><input class="form-control" id="new_password" name="new_password" type="password" minlength="8" autocomplete="new-password"></div>
+          <div class="col-md-4"><label class="form-label" for="confirm_password">Confirm new password</label><input class="form-control" id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password"></div>
+        </div>
+        <p class="form-text mt-2">Your current password is required to change your email or password.</p>
+        <button class="btn btn-primary">Save settings</button>
+      </form>
+    </div></section>
+  </div>
+  <div class="col-lg-5">
+    <section class="card mb-4"><div class="card-body p-4"><h2 class="h5">Session</h2><p class="small text-secondary">Sign out to clear this browser session. Protected pages are not cached after logout.</p>
+      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary">Log out</button></form>
+    </div></section>
+    <section class="card border-danger"><div class="card-body p-4"><h2 class="h5 text-danger">Delete account</h2>
+      <p class="small text-secondary">Deletion anonymizes your account rather than removing shared recruitment records. Your profile, resume, chat history, email address, and interview answer text are removed or anonymized. Applications, scores, and audit history may remain without your identity.</p>
+      <form method="post" action="{{ url_for('auth.delete_account') }}" onsubmit="return confirm('Anonymize this account? This cannot be undone.')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label" for="delete-password">Current password</label><input class="form-control mb-3" id="delete-password" name="password" type="password" autocomplete="current-password" required>
+        <label class="form-label" for="delete-confirmation">Type DELETE to confirm</label><input class="form-control mb-3" id="delete-confirmation" name="confirmation" required>
+        <button class="btn btn-danger">Anonymize my account</button>
+      </form>
+    </div></section>
+  </div>
+</div>
+{% endblock %}

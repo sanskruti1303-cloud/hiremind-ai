@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Explore jobs · HireMind AI{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><div class="eyebrow">OPPORTUNITIES</div><h1 class="h2 mt-1">Find your next role</h1><p class="text-secondary mb-0">Search real openings and compare them with your profile.</p></div>
+  <span class="result-count">{{ jobs|length }} roles</span>
+</div>
+<form method="get" action="{{ url_for('main.jobs') }}" class="filter-panel">
+  <div class="row g-2 align-items-end">
+    <div class="col-lg-5"><label class="form-label" for="q">Role, company, or skill</label><input id="q" class="form-control" name="q" value="{{ query }}" placeholder="e.g. Python developer"></div>
+    <div class="col-lg-3"><label class="form-label" for="location">Location</label><input id="location" class="form-control" name="location" value="{{ location }}" placeholder="Remote, city, region"></div>
+    <div class="col-lg-2"><label class="form-label" for="sort">Sort by</label><select class="form-select" id="sort" name="sort"><option value="recent" {% if sort != 'match' %}selected{% endif %}>Most recent</option><option value="match" {% if sort == 'match' %}selected{% endif %}>Profile match</option></select></div>
+    <div class="col-lg-2 d-grid"><button class="btn btn-primary">Search roles</button></div>
+  </div>
+</form>
+<div class="row g-3 mt-1">
+  {% for job in jobs %}
+    {% set result = scores.get(job.id) %}
+    <div class="col-lg-6"><article class="job-list-card">
+      <div class="d-flex gap-3">
+        <span class="company-avatar">{{ job.company[:1]|upper }}</span>
+        <div class="flex-grow-1 min-w-0">
+          <div class="d-flex flex-wrap justify-content-between gap-2"><div><div class="small fw-semibold text-secondary">{{ job.company }}</div><h2 class="h5 mt-1 mb-1"><a class="job-title-link" href="{{ url_for('main.job_detail', job_id=job.id) }}">{{ job.title }}</a></h2></div>
+            {% if result %}<span class="match-badge">{{ result.score }}% match</span>{% endif %}
+          </div>
+          <div class="small text-secondary">{{ job.location }} <span class="mx-1">·</span> Posted {{ job.created_at.strftime('%b %d, %Y') }}</div>
+          <p class="small text-secondary mt-3 mb-2">{{ job.description|truncate(180) }}</p>
+          <div class="skill-chips">{% for skill in job.required_skills.split(',')[:5] %}<span>{{ skill.strip() }}</span>{% endfor %}</div>
+          {% if result and result.missing_skills %}<div class="small text-secondary mt-2">Could strengthen: {{ result.missing_skills[:4]|join(', ') }}</div>{% endif %}
+          <div class="d-flex gap-2 mt-3">
+            <a class="btn btn-sm btn-primary" href="{{ url_for('main.job_detail', job_id=job.id) }}">View details</a>
+            {% if current_user.is_authenticated and current_user.role == 'candidate' %}
+              {% if job.id in applied_ids %}<span class="btn btn-sm btn-light border disabled">Applied</span>{% endif %}
+              <form method="post" action="{{ url_for('main.save_job', job_id=job.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-secondary">{{ 'Saved' if job.id in saved_ids else 'Save' }}</button></form>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </article></div>
+  {% else %}
+    <div class="col-12"><div class="empty-state"><div class="feature-icon mx-auto mb-3">?</div><strong>No matching opportunities</strong><p class="small mb-0 mt-1">Try another search or clear the location filter.</p><a class="btn btn-sm btn-outline-primary mt-3" href="{{ url_for('main.jobs') }}">Clear filters</a></div></div>
+  {% endfor %}
+</div>
+{% endblock %}

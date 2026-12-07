@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Interview management · HireMind AI{% endblock %}
+{% block content %}
+<div class="mb-4"><div class="eyebrow">RECRUITER WORKSPACE</div><h1 class="h2 mt-1 mb-1">Interview management</h1><p class="text-secondary mb-0">Review scheduled sessions, candidate submissions, decisions, and email status.</p></div>
+{% if view == 'schedule' %}<section class="card mb-4"><div class="card-body p-4"><h2 class="h5">Eligible applications</h2>
+  {% for application in pending_applications %}<div class="list-row flex-wrap"><div><strong>{{ application.candidate.name }}</strong><div class="small text-secondary">{{ application.job.title }} · {{ application.status }}</div></div><a class="btn btn-sm btn-outline-primary" href="{{ url_for('hr.candidate_report', application_id=application.id) }}">Schedule / manage</a></div>
+  {% else %}<p class="text-secondary mb-0">No applications are currently eligible for an interview.</p>{% endfor %}
+</div></section>{% endif %}
+<section class="card"><div class="card-body p-4">
+  {% for interview in interviews %}
+    {% set application = interview.application %}
+    <div class="list-row flex-wrap">
+      <div>
+        <a class="fw-semibold text-decoration-none" href="{{ url_for('hr.candidate_report', application_id=application.id) }}">{{ application.candidate.name }}</a>
+        <div class="small text-secondary">{{ application.job.title }} · Round {{ interview.round_number }} · {{ application.status }}</div>
+        <div class="small text-secondary mt-1">{% if interview.scheduled_at %}{{ interview.scheduled_at.strftime('%b %d, %Y at %I:%M %p UTC') }}{% else %}Not scheduled{% endif %}</div>
+      </div>
+      <div class="d-flex align-items-center gap-2"><span class="badge text-bg-light border">{{ status_for(interview) }}</span>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('hr.candidate_report', application_id=application.id) }}">Report / manage</a>
+      </div>
+    </div>
+  {% else %}<div class="empty-state">No interviews match this view. Use Schedule interviews to select an eligible application.</div>{% endfor %}
+</div></section>
+{% endblock %}

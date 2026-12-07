@@ -1,0 +1,53 @@
+services:
+  - type: web
+    name: hiremind-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: flask --app run.py db upgrade && flask --app run.py seed-questions && gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 run:app
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.9
+      - key: FLASK_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL_MODE
+        sync: false
+      - key: DATABASE_SSL_CA
+        sync: false
+      - key: AUTO_CREATE_DB
+        value: "0"
+      - key: UPLOAD_FOLDER
+        value: /var/data/uploads
+      - key: MAX_CONTENT_LENGTH
+        value: "10485760"
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_USE_TLS
+        value: "true"
+      - key: SMTP_USE_SSL
+        value: "false"
+      - key: EMAIL_TRANSPORT
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: INTEGRITY_EVENT_RETENTION_DAYS
+        value: "180"
